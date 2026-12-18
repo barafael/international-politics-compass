@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-conflict compass</title>
+<meta name="claude:search" content="An interactive four-quadrant chart with two axes: Israel to Palestine and Russia to Ukraine, marked with small flags. Each quadrant is split into four sub-quadrants, from a moderate inner label to a satirical outer caricature, each with a quote and a second, mocking quote shown below the sliders, as do the axis lines and the centre; real quotes are sourced and invented ones are labelled; alternative names appear on hover. Drag a marker or use two sliders to place your position; the accent colour intensifies toward the extremes. Warm sand in light mode, graphite in dark mode. Looks like a political compass.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;800&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6efe3,#16191c);--ink:light-dark(#2a2118,#f2f4f5);--dim:light-dark(#6f6253,#a3abb2);--sky:light-dark(#2f6f8f,#9fb4c7);--pink:light-dark(#c93a4d,#ff4a3d);
+--line:color-mix(in srgb,var(--sky) 28%,transparent);--q:color-mix(in srgb,var(--sky) 6%,transparent);
+--heat:var(--pink);--subA:16%}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;transition:background .2s,color .2s}
+.band{padding-block:clamp(12px,2vw,28px);padding-inline:max(3vw,12px)}
+.wrap{max-width:1680px;margin:0 auto}
+main{display:grid;grid-template-columns:min(calc(100svh - 48px),60vw) minmax(300px,500px);justify-content:center;gap:clamp(20px,3vw,56px);align-items:center;min-height:calc(100svh - 48px)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);min-height:0}.plate{max-width:calc(100svh - 32px)}}
+.plate{position:relative;aspect-ratio:1;width:100%;margin-inline:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+#svg{display:block;width:100%;height:100%;overflow:visible}
+.ax{font-size:14px;fill:var(--dim);font-weight:600}
+.ql{font-size:19px;fill:var(--ink);font-weight:800;opacity:.6;cursor:help;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.ql.in{font-weight:600;fill:var(--sky);opacity:.8}
+.ql.on{opacity:1;fill:var(--heat)}
+.ql:hover{opacity:1;text-decoration:underline}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:15px;line-height:1.4;max-width:240px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .12s}
+.tip.show{opacity:1}
+.tip b{display:block;font-size:13px;font-weight:600;opacity:.7;margin-bottom:2px}
+.tip ul{margin:0;padding-left:18px}
+#qname{cursor:help}
+.combo{margin:0 0 4px;color:var(--sky);font-weight:600}
+.qbox{margin:8px 0 0;padding:18px 20px;border-left:4px solid var(--heat);background:color-mix(in srgb,var(--sky) 8%,transparent);border-radius:0 10px 10px 0}
+.qbox blockquote{margin:0;font:italic 500 clamp(20px,1.9vw,27px)/1.3 Newsreader,Georgia,serif}
+.qbox figcaption{margin-top:10px;font-size:15px;color:var(--dim)}
+.mock{margin:14px 0 0;padding-top:12px;border-top:1px dashed var(--line);font-size:16px;line-height:1.4}
+.mock b{color:var(--heat)}
+.mock small{color:var(--dim);font-size:13px}
+.real{color:var(--sky);font-weight:600}
+a{color:var(--sky)}
+#sub{fill:color-mix(in srgb,var(--heat) var(--subA),transparent)}
+.qr{fill:var(--q);transition:fill .15s}
+.qr.on{fill:color-mix(in srgb,var(--heat) 10%,transparent)}
+#dot{cursor:grab}
+#dot:active{cursor:grabbing}
+#dotc{fill:var(--heat);stroke:var(--bg)}
+#halo{fill:var(--heat)}
+.plate:focus-visible{outline:3px solid var(--sky);outline-offset:6px;border-radius:6px}
+aside h2{font-weight:800;font-size:clamp(28px,3vw,44px);line-height:1.08;margin:0 0 6px;color:var(--heat)}
+.desc{margin:0 0 20px;white-space:pre-line}
+/* Each changing text sits in a grid cell with invisible copies of all its possible values, so its box never changes size */
+.stk{display:grid}.stk>*{grid-area:1/1}.gh{visibility:hidden;pointer-events:none}
+.ctl{margin-bottom:18px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-weight:600;margin-bottom:2px}
+.ctl label span{color:var(--sky);font-variant-numeric:tabular-nums}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
+.ends span{display:inline-flex;align-items:center;gap:6px}
+.fl{width:21px;height:14px;flex:none;border-radius:2px;box-shadow:0 0 0 1px var(--line)}
+input[type=range]{width:100%;height:44px;accent-color:var(--heat);margin:0}
+input[type=range]:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+@media(max-width:600px){
+ .qbox{padding:14px 16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="f-ua" viewBox="0 0 36 24"><rect width="36" height="12" fill="#0057b7"/><rect y="12" width="36" height="12" fill="#ffd700"/></symbol>
+<symbol id="f-ru" viewBox="0 0 36 24"><rect width="36" height="8" fill="#fff"/><rect y="8" width="36" height="8" fill="#0039a6"/><rect y="16" width="36" height="8" fill="#d52b1e"/></symbol>
+<symbol id="f-il" viewBox="0 0 36 24"><rect width="36" height="24" fill="#fff"/><rect y="2.4" width="36" height="3.6" fill="#0038b8"/><rect y="18" width="36" height="3.6" fill="#0038b8"/><g fill="none" stroke="#0038b8" stroke-width="1.2"><path d="M18 6.6 22.7 14.7H13.3Z"/><path d="M18 17.4 22.7 9.3H13.3Z"/></g></symbol>
+<symbol id="f-ps" viewBox="0 0 36 24"><rect width="36" height="8" fill="#000"/><rect y="8" width="36" height="8" fill="#fff"/><rect y="16" width="36" height="8" fill="#007a3d"/><path d="M0 0 14 12 0 24Z" fill="#ce1126"/></symbol>
+</svg>
+
+<div class="band"><div class="wrap">
+<main>
+<div class="plate" id="plate" tabindex="0" aria-label="Position plate. Arrow keys move the marker.">
+<svg id="svg" viewBox="-46 -46 692 692" role="img" aria-labelledby="qname">
+<rect class="qr" id="r-tl" x="0" y="0" width="300" height="300"/>
+<rect class="qr" id="r-tr" x="300" y="0" width="300" height="300"/>
+<rect class="qr" id="r-bl" x="0" y="300" width="300" height="300"/>
+<rect class="qr" id="r-br" x="300" y="300" width="300" height="300"/>
+<rect id="sub" x="0" y="0" width="0" height="0"/>
+<g id="grid" stroke="var(--line)" stroke-width="1"></g>
+<g stroke="var(--sky)" stroke-width="1.2" stroke-dasharray="6 6" opacity=".7"><line x1="150" y1="0" x2="150" y2="600"/><line x1="450" y1="0" x2="450" y2="600"/><line x1="0" y1="150" x2="600" y2="150"/><line x1="0" y1="450" x2="600" y2="450"/></g>
+<line x1="0" y1="300" x2="600" y2="300" stroke="var(--sky)" stroke-width="2"/>
+<line x1="300" y1="0" x2="300" y2="600" stroke="var(--sky)" stroke-width="2"/>
+<rect x="0" y="0" width="600" height="600" fill="none" stroke="var(--sky)" stroke-width="1.5"/>
+<g id="axes"></g>
+<g id="labels"></g>
+<g id="dot">
+<circle id="halo" r="26" opacity=".22"/>
+<circle id="dotc" r="13" stroke-width="3"/>
+</g>
+</svg>
+<div id="tip" class="tip" role="tooltip"></div>
+</div>
+
+<aside id="aside" style="position:relative">
+<div class="stk" id="k-combo"><p class="combo" id="combo"></p></div>
+<div class="stk" id="k-name"><h2 id="qname" tabindex="0">Centre</h2></div>
+<div id="tip2" class="tip" role="tooltip"></div>
+<div class="stk" id="k-desc"><p class="desc" id="desc"></p></div>
+
+<div class="ctl">
+<label for="rx">Russia – Ukraine <span id="vx">0</span></label>
+<input type="range" id="rx" min="-10" max="10" step="0.5" value="0">
+<div class="ends"><span><svg class="fl" aria-hidden="true"><use href="#f-ru"/></svg>Russia</span><span>Neutral</span><span>Ukraine<svg class="fl" aria-hidden="true"><use href="#f-ua"/></svg></span></div>
+</div>
+
+<div class="ctl">
+<label for="ry">Israel – Palestine <span id="vy">0</span></label>
+<input type="range" id="ry" min="-10" max="10" step="0.5" value="0">
+<div class="ends"><span><svg class="fl" aria-hidden="true"><use href="#f-il"/></svg>Israel</span><span>Neutral</span><span>Palestine<svg class="fl" aria-hidden="true"><use href="#f-ps"/></svg></span></div>
+</div>
+
+<div class="stk" id="k-quote"><figure class="qbox" id="quote"><blockquote id="qt"></blockquote><figcaption id="qs"></figcaption><p class="mock" id="qm"></p></figure></div>
+
+</aside>
+</main>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const root=document.documentElement;
+const svg=$('svg'),plate=$('plate'),dot=$('dot'),rx=$('rx'),ry=$('ry');
+let st={x:0,y:0},ready=false;
+
+$('grid').innerHTML=Array.from({length:19},(_,i)=>(i+1)*30).filter(v=>v!==300)
+  .map(v=>`<line x1="${v}" y1="0" x2="${v}" y2="600"/><line x1="0" y1="${v}" x2="600" y2="${v}"/>`).join('');
+
+const Q={
+ tl:{combo:'Russia + Israel',
+  inner:'Strong-state conservative',innerAlt:['Order over ideals','Backs the stronger state','Hard-power pragmatist','Security realist'],
+  outer:'Tough-guy podcast listener',outerAlt:['Strongman fan club','Might makes right','Iron-fist enjoyer']},
+ tr:{combo:'Ukraine + Israel',
+  inner:'Pro-Western liberal',innerAlt:['Atlanticist liberal','Stands with US allies','Liberal internationalist','Rules-based order'],
+  outer:'The West is always right',outerAlt:['Blob loyalist','Forever-war hawk','Think-tank op-ed writer']},
+ bl:{combo:'Russia + Palestine',
+  inner:'Anti-imperialist left',innerAlt:['Global South solidarity','Skeptic of Western power','Multipolarist'],
+  outer:'Opposite of what NATO states',outerAlt:['Tankie','Campist','Enemy of my enemy']},
+ br:{combo:'Ukraine + Palestine',
+  inner:'Liberal anti-imperialist',innerAlt:['Anti-occupation, everywhere','Self-determination for all','International law first'],
+  outer:'Always the underdog',outerAlt:['Every flag in the bio','Sunflower-and-watermelon','Perpetual petition signer']}
+};
+// Sub-cells: first letter = Russia–Ukraine strength, second = Israel–Palestine strength (m = under 5, s = 5 to 10)
+const V={
+ tl:{
+  mm:{q:'…the dividing line should return the status quo ante.',by:'Henry Kissinger at the World Economic Forum in Davos, May 2022, urging talks that would leave Russia the land it held before the invasion. Wording differs slightly between reports.',url:'https://www.weforum.org/stories/2022/05/kissinger-these-are-the-main-geopolitical-challenges-facing-the-world-right-now/'},
+  sm:{name:'Russia-curious conservative',q:'…you cannot win that war on the battlefield. You simply cannot.',by:'Viktor Orbán, Hungarian prime minister, calling for a ceasefire, October 2024, as reported by Reuters',url:'https://www.polskieradio.pl/395/9766/artykul/3433538,hungarian-pm-orb%C3%A1n-says-ukraine-cannot-win-war-with-russia-on-battlefield-calls-for-ceasefire'},
+  ms:{name:'Israel hawk, Ukraine skeptic',q:'…becoming further entangled in a territorial dispute between Ukraine and Russia is not one of them.',by:'Ron DeSantis, answering Tucker Carlson\u2019s questionnaire on U.S. vital interests, March 2023. He later said the remark was mischaracterized.',url:'https://www.nbcnews.com/politics/2024-election/ron-desantis-says-protecting-ukraine-not-vital-us-interest-rcna74795'},
+  ss:{q:'Strength is the only language anyone respects. Next question.',by:'a three-hour podcast episode'}},
+ tr:{
+  mm:{q:'Hamas and Putin represent different threats, but they share this in common: they both want to completely annihilate a neighboring democracy.',by:'Joe Biden, Oval Office address asking Congress for aid to Israel and Ukraine, October 2023',url:'https://www.presidency.ucsb.edu/documents/address-the-nation-the-united-states-response-the-hamas-attacks-against-israel-and-russias'},
+  sm:{name:'Ukraine-first liberal',q:'I need ammunition, not a ride.',by:'Volodymyr Zelensky, as relayed to AP by a U.S. official, February 2022',url:'https://en.wikipedia.org/wiki/I_need_ammunition,_not_a_ride'},
+  ms:{name:'Israel-first hawk',q:'Ukraine matters, but Israel is the front line of the free world.',by:'a cable-news panelist'},
+  ss:{q:'Our side doesn\u2019t commit war crimes. It has regrettable incidents.',by:'a think-tank op-ed'}},
+ bl:{
+  mm:{q:'This guy is as responsible as Putin for the war.',by:'Lula da Silva on Zelensky, in a Time interview, May 2022. As Brazil’s president he later called Israel’s war in Gaza a genocide.',url:'https://www.bloomberg.com/news/articles/2022-05-04/lula-says-zelensky-biden-share-blame-for-putin-s-war-on-ukraine'},
+  sm:{name:'West-provoked-it realist',q:'Why the Ukraine Crisis Is the West\u2019s Fault',by:'John Mearsheimer, title of his essay in Foreign Affairs, Sept/Oct 2014. He calls himself a realist, not pro-Russian.',url:'https://www.ussc.edu.au/perils-of-cornering-russia'},
+  ms:{name:'Gaza first',q:'I can\u2019t get worked up about Ukraine while Gaza is being flattened.',by:'a social-media thread'},
+  ss:{q:'If the State Department condemns it, there must be more to the story.',by:'a reply guy'}},
+ br:{
+  mm:{q:'It is important to also recognize the attacks by Hamas did not happen in a vacuum.',by:'António Guterres, UN Secretary-General, to the Security Council, October 2023. In the same speech: Palestinian grievances “cannot justify the appalling attacks by Hamas.” He calls Russia’s invasion a violation of the UN Charter.',url:'https://news.un.org/en/story/2023/10/1142802'},
+  sm:{name:'Ukraine hawk, two-state hoper',q:'Arm Ukraine until Russia leaves. In Gaza: ceasefire, hostages home, then two states.',by:'a European foreign-affairs column'},
+  ms:{name:'Palestine-first internationalist',q:'I will be damned if I’m going to give another nickel to the Netanyahu government.',by:'Bernie Sanders, February 2024. He backs Ukraine’s right to defend itself but voted against the aid package that bundled Ukraine with Israel.',url:'https://www.thenation.com/article/politics/bernie-sanders-israel-aid-vote/'},
+  ss:{q:'Whoever has fewer tanks is right.',by:'a bumper sticker'}}
+};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Positions on the axis lines themselves: neutral on one conflict
+const AX={
+ '0':{name:'Dead centre',q:'Today\u2019s era is not an era of war.',by:'Narendra Modi to Vladimir Putin, Samarkand, September 2022. India stays officially neutral on both conflicts.',url:'https://www.nbcnews.com/news/world/russia-ukraine-war-vladimir-putin-narendra-modi-uzbekistan-rcna48084'},
+ 'x-s':{name:'Firmly Russia',q:'Crimea was always Russian. Kyiv just forgot.',by:'a state-TV talk show'},
+ 'x-m':{name:'Leans Russia',q:'\u2026the one who looks at the situation, thinks about the people and has the courage of the white flag, and negotiates.',by:'Pope Francis on Ukraine, Swiss broadcaster RSI, March 2024 (translated). The Vatican said he meant a truce reached through negotiation, not surrender.',url:'https://www.nbcnews.com/news/world/pope-says-ukraine-courage-white-flag-negotiations-rcna142643'},
+ 'x+m':{name:'Leans Ukraine',q:'Help Ukraine defend itself, and keep a door open for talks.',by:'a cautious coalition government'},
+ 'x+s':{name:'Firmly Ukraine',q:'Russia cannot and must not win this war.',by:'Emmanuel Macron after a Paris conference on Ukraine, February 2024, as reported by AFP',url:'https://english.ahram.org.eg/News/518449.aspx'},
+ 'y-m':{name:'Leans Israel',q:'Israel has a right to defend itself, and a duty to do it within the law.',by:'a foreign-ministry statement'},
+ 'y-s':{name:'Firmly Israel',q:'Hamas started this. Israel should finish it, whatever it takes.',by:'a talk-show host'},
+ 'y+m':{name:'Leans Palestine',q:'Palestinians deserve a state, and civilians on both sides deserve safety.',by:'an aid-agency appeal'},
+ 'y+s':{name:'Firmly Palestine',q:'Hamas is not a terrorist organization, it is a liberation group, mujahideen waging a battle to protect its lands and people.',by:'Recep Tayyip Erdo\u011fan to his party\u2019s lawmakers, October 2023, Reuters translation. Turkey mediated between Russia and Ukraine.',url:'https://forward.com/fast-forward/566837/turkish-president-calls-hamas-a-liberation-group-that-is-waging-a-battle-to-protect-its-lands/'}
+};
+// A second, made-up quote for each position that pokes fun at it
+const MOCK={
+ tl:{mm:'Deeply respects national sovereignty. Ukraine\u2019s is a special case.',
+     sm:'Has never been to Russia, but is sure the trains run on time.',
+     ms:'Borders are sacred, in exactly one region of the world.',
+     ss:'Learned geopolitics between two supplement ads.'},
+ tr:{mm:'Has a strongly worded statement ready for every occasion.',
+     sm:'Changed the profile-picture flag and considers the war effort supported.',
+     ms:'Backs Ukraine in the thoughts-and-prayers sense.',
+     ss:'Has never met a Western airstrike they couldn\u2019t explain.'},
+ bl:{mm:'Opposes every empire, with one or two exceptions.',
+     sm:'Somehow it is always NATO\u2019s fault, including the weather.',
+     ms:'Solidarity works on a strict one-war-at-a-time basis.',
+     ss:'If NATO said water was wet, they\u2019d start a thread on dry water.'},
+ br:{mm:'Wants international law enforced, ideally by nobody in particular.',
+     sm:'Has a twelve-point peace plan and no one to send it to.',
+     ms:'Supports Ukraine, just not in this budget.',
+     ss:'Will switch sides the moment the underdog starts winning.'},
+ ax:{'0':'Bravely neutral on everything, including lunch.',
+     'x-s':'Still waiting for Kyiv to fall in three days.',
+     'x-m':'Peace now. The terms can be dictated later.',
+     'x+m':'Fully supports Ukraine, within existing budget constraints.',
+     'x+s':'Can name more Ukrainian generals than local council members.',
+     'y-m':'Supports Israel\u2019s right to defend itself, and their own right not to look too closely.',
+     'y-s':'Has yet to meet a ceasefire they could support.',
+     'y+m':'Shares the infographic, skips the article.',
+     'y+s':'Condemns all violence, with a few footnotes.'}
+};
+for(const q in V)for(const c in V[q])V[q][c].m=MOCK[q][c];
+for(const k in AX)AX[k].m=MOCK.ax[k];
+const mockHTML=v=>`<b>Mocked as</b> \u201c${esc(v.m)}\u201d <small>(made up)</small>`;
+const cellName=(q,c)=>c==='mm'?Q[q].inner:c==='ss'?Q[q].outer:V[q][c].name;
+const srcHTML=v=>v.url?`<span class="real">Real quote.</span> ${esc(v.by)} <a href="${esc(v.url)}">Source</a>`:`Made up, in the voice of ${esc(v.by)}.`;
+const CELLDESC={mm:'mild on both',sm:'strong on Russia–Ukraine',ms:'strong on Israel–Palestine',ss:'strong on both'};
+function showQuote(v){
+  if(!v){$('qt').textContent='No quote here.';$('qs').textContent='';$('qm').textContent='';return}
+  $('qt').textContent='\u201c'+v.q+'\u201d';$('qs').innerHTML=srcHTML(v);$('qm').innerHTML=mockHTML(v);
+}
+
+const SIDEW=['slightly','clearly','strongly'];
+const descText=(a,b)=>`Russia\u2013Ukraine: ${a}.\nIsrael\u2013Palestine: ${b}.`;
+function ghosts(id,tag,cls,list,fill){
+  $(id).insertAdjacentHTML('afterbegin',list.map(v=>`<${tag} class="${cls} gh" aria-hidden="true">${fill(v)}</${tag}>`).join(''));
+}
+{
+  const cells=Object.keys(V).flatMap(q=>['mm','sm','ms','ss'].map(c=>[q,c]));
+  ghosts('k-combo','p','combo',[...cells.map(([q,c])=>Q[q].combo+' \u00b7 '+CELLDESC[c]),'Neutral on both','Neutral on Israel\u2013Palestine','Neutral on Russia\u2013Ukraine'],esc);
+  ghosts('k-name','h2','',[...cells.map(([q,c])=>cellName(q,c)),...Object.values(AX).map(v=>v.name)],esc);
+  const A=['neutral',...SIDEW.flatMap(w=>[w+' toward Russia',w+' toward Ukraine'])],B=['neutral',...SIDEW.flatMap(w=>[w+' toward Israel',w+' toward Palestine'])];
+  ghosts('k-desc','p','desc',A.flatMap(a=>B.map(b=>descText(a,b))),esc);
+  ghosts('k-quote','figure','qbox',[...cells.map(([q,c])=>V[q][c]),...Object.values(AX)],v=>`<blockquote>\u201c${esc(v.q)}\u201d</blockquote><figcaption>${srcHTML(v)}</figcaption><p class="mock">${mockHTML(v)}</p>`);
+}
+
+// Axis names with small flags, and quadrant labels: re-laid out on resize so they stay readable on phones
+const POS={
+ tl:{o:[20,'start','down'],i:[282,'end','up']},
+ tr:{o:[580,'end','down'],i:[318,'start','up']},
+ bl:{o:[20,'start','up'],i:[282,'end','down']},
+ br:{o:[580,'end','up'],i:[318,'start','down']}
+};
+function split2(t){
+  const w=t.split(' ');if(w.length<2)return[t];
+  let best=1,bd=1e9;
+  for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<bd){bd=d;best=i}}
+  return[w.slice(0,best).join(' '),w.slice(best).join(' ')];
+}
+function textEl(id,q,w,cls,x,anchor,lines,size,yEdge,dir){
+  const lh=size*1.12,n=lines.length;
+  const y0=dir==='down'?yEdge+size:yEdge-(n-1)*lh;
+  return `<text class="${cls}" id="${id}" data-q="${q}" data-w="${w}" style="font-size:${size.toFixed(1)}px" text-anchor="${anchor}">${lines.map((l,j)=>`<tspan x="${x}" y="${(y0+j*lh).toFixed(1)}">${esc(l)}</tspan>`).join('')}</text>`;
+}
+function axesSVG(sa){
+  // Each axis name with its flag, laid out along one baseline and rotated together on the sides
+  const fh=sa*.82,fw=fh*1.5,gap=sa*.4,tw=sa*.56;
+  const lab=(id,name,cx,cy,rot)=>{
+    const w=fw+gap+name.length*tw,x0=-w/2;
+    return `<g transform="translate(${cx} ${cy}) rotate(${rot})"><rect x="${(x0-.75).toFixed(1)}" y="${(-fh/2-.75).toFixed(1)}" width="${(fw+1.5).toFixed(1)}" height="${(fh+1.5).toFixed(1)}" rx="2" fill="var(--line)"/><use href="#${id}" x="${x0.toFixed(1)}" y="${(-fh/2).toFixed(1)}" width="${fw.toFixed(1)}" height="${fh.toFixed(1)}"/><text class="ax" style="font-size:${sa.toFixed(1)}px" x="${(x0+fw+gap).toFixed(1)}" y="${(sa*.35).toFixed(1)}">${name}</text></g>`;
+  };
+  return lab('f-il','Israel',300,-24,0)+lab('f-ps','Palestine',300,624,0)+lab('f-ru','Russia',-24,300,-90)+lab('f-ua','Ukraine',624,300,90);
+}
+let lastK=0;
+function drawLabels(){
+  const k=692/Math.max(1,svg.getBoundingClientRect().width);
+  if(Math.abs(k-lastK)<.02)return;lastK=k;
+  const wrap=k>1.4,so=Math.max(19,13.5*k),si=Math.max(16,12.5*k),sa=Math.max(18,14*k);
+  $('axes').innerHTML=axesSVG(Math.min(sa,30));
+  $('labels').innerHTML=Object.keys(Q).map(q=>{
+    const p=POS[q],L=t=>wrap?split2(t):[t];
+    const oy=p.o[2]==='down'?14:586,iy=p.i[2]==='down'?318:282;
+    return textEl('lo-'+q,q,'outer','ql',p.o[0],p.o[1],L(Q[q].outer),so,oy,p.o[2])
+         + textEl('li-'+q,q,'inner','ql in',p.i[0],p.i[1],L(Q[q].inner),si,iy,p.i[2]);
+  }).join('');
+  if(ready)render();
+}
+const ro=new ResizeObserver(drawLabels);ro.observe(svg);
+drawLabels();
+
+let tipT;
+function showTip(el,q,w,tip=$('tip'),host=plate){
+  const d=Q[q];
+  tip.innerHTML=`<b>Also called</b><ul>${d[w+'Alt'].map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`;
+  const hb=host.getBoundingClientRect(),eb=el.getBoundingClientRect();
+  tip.classList.add('show');
+  let left=eb.left-hb.left+eb.width/2-tip.offsetWidth/2;
+  left=Math.max(0,Math.min(left,hb.width-tip.offsetWidth));
+  let top=eb.bottom-hb.top+8;
+  if(top+tip.offsetHeight>hb.height)top=eb.top-hb.top-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+  clearTimeout(tipT);
+}
+function hideTip(){$('tip').classList.remove('show');$('tip2').classList.remove('show')}
+$('labels').addEventListener('pointerover',e=>{const t=e.target.closest('.ql');if(!t)return;showTip(t,t.dataset.q,t.dataset.w);if(e.pointerType!=='mouse'){clearTimeout(tipT);tipT=setTimeout(hideTip,2500)}});
+$('labels').addEventListener('pointerout',e=>{if(e.pointerType==='mouse'&&e.target.closest('.ql'))hideTip()});
+let cur=null;
+const qn=$('qname'),aside=$('aside');
+const qnShow=()=>{if(cur)showTip(qn,cur.q,cur.w,$('tip2'),aside)};
+qn.addEventListener('pointerenter',qnShow);qn.addEventListener('focus',qnShow);
+qn.addEventListener('pointerleave',hideTip);qn.addEventListener('blur',hideTip);
+
+const side=(v,neg,pos)=>{const a=Math.abs(v);if(a<1)return null;const w=a<4?'slightly':a<7.5?'clearly':'strongly';return `${w} toward ${v<0?neg:pos}`};
+const fmt=v=>(v>0?'+':'')+v;
+const clamp=v=>Math.max(-10,Math.min(10,Math.round(v*2)/2));
+
+function render(){
+  const {x,y}=st;
+  dot.setAttribute('transform',`translate(${300+x*30} ${300+y*30})`);
+  rx.value=x;ry.value=y;$('vx').textContent=fmt(x);$('vy').textContent=fmt(y);
+  // Extremity: 0 at the centre, 1 in the far corners. The accent blends from the calm second colour to full strength.
+  const t=Math.min(1,Math.hypot(x,y)/(10*Math.SQRT2));
+  root.style.setProperty('--heat',`color-mix(in oklab, var(--pink) ${Math.round(45+55*t)}%, var(--sky))`);
+  root.style.setProperty('--subA',Math.round(10+18*t)+'%');
+  const q=(y<0?'t':y>0?'b':'')+(x<0?'l':x>0?'r':'');
+  const sx=Math.abs(x)>=5,sy=Math.abs(y)>=5,c=(sx?'s':'m')+(sy?'s':'m');
+  for(const k of['tl','tr','bl','br']){const on=k===q;$('r-'+k).classList.toggle('on',on);$('lo-'+k)?.classList.toggle('on',on&&c==='ss');$('li-'+k)?.classList.toggle('on',on&&c==='mm')}
+  let name;const sb=$('sub');
+  if(Q[q]){
+    cur=c==='mm'?{q,w:'inner'}:c==='ss'?{q,w:'outer'}:null;
+    name=cellName(q,c);$('combo').textContent=Q[q].combo+' \u00b7 '+CELLDESC[c];showQuote(V[q][c]);
+    const a=sx?5:0,b=sy?5:0;
+    sb.setAttribute('x',x<0?300-(a+5)*30:300+a*30);sb.setAttribute('y',y<0?300-(b+5)*30:300+b*30);sb.setAttribute('width',150);sb.setAttribute('height',150);
+  }
+  else{cur=null;sb.setAttribute('width',0);
+    const key=x===0&&y===0?'0':x===0?'y'+(y<0?'-':'+')+(sy?'s':'m'):'x'+(x<0?'-':'+')+(sx?'s':'m');
+    const v=AX[key];name=v.name;showQuote(v);
+    $('combo').textContent=key==='0'?'Neutral on both':key[0]==='x'?'Neutral on Israel\u2013Palestine':'Neutral on Russia\u2013Ukraine';
+  }
+  $('qname').textContent=name;
+  const a=side(x,'Russia','Ukraine'),b=side(y,'Israel','Palestine');
+  $('desc').textContent=descText(a||'neutral',b||'neutral');
+  try{localStorage.setItem('compass-pos',JSON.stringify(st))}catch(e){}
+}
+function set(x,y){st={x:clamp(x),y:clamp(y)};render()}
+
+function fromEvent(e){
+  const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+  const m=p.matrixTransform(svg.getScreenCTM().inverse());
+  const snap=v=>Math.abs(v)<0.8?0:v;// make the axis lines easy to land on
+  set(snap((m.x-300)/30),snap((m.y-300)/30));
+}
+let drag=false;
+plate.addEventListener('pointerdown',e=>{drag=true;plate.setPointerCapture(e.pointerId);fromEvent(e)});
+plate.addEventListener('pointermove',e=>{if(drag)fromEvent(e)});
+plate.addEventListener('pointerup',()=>drag=false);
+plate.addEventListener('pointercancel',()=>drag=false);
+plate.addEventListener('keydown',e=>{
+  const s=e.shiftKey?2:0.5,d={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];
+  if(d){e.preventDefault();set(st.x+d[0],st.y+d[1])}
+});
+rx.addEventListener('input',()=>set(+rx.value,st.y));
+ry.addEventListener('input',()=>set(st.x,+ry.value));
+
+const start=d=>{
+  let s=d&&typeof d.x==='number'?d:null;
+  if(!s)try{s=JSON.parse(localStorage.getItem('compass-pos'))}catch(e){}
+  if(s&&typeof s.x==='number')st={x:clamp(s.x),y:clamp(s.y)};else st={x:3.5,y:-2};
+  ready=true;render();
+};
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
