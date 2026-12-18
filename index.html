@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two-conflict compass</title>
-<meta name="claude:search" content="An interactive four-quadrant chart with two axes: Israel to Palestine and Russia to Ukraine, marked with small flags. Each quadrant is split into four sub-quadrants, from a moderate inner label to a satirical outer caricature, each with a quote and a second, mocking quote shown below the sliders, as do the axis lines and the centre; real quotes are sourced and invented ones are labelled; alternative names appear on hover. Drag a marker, which pulses and says Drag me until first used, or use two sliders to place your position; the accent colour intensifies toward the extremes. Warm sand in light mode, graphite in dark mode. Looks like a political compass.">
+<meta name="claude:search" content="An interactive four-quadrant chart with two axes: Israel to Palestine and Russia to Ukraine, marked with small flags. Each quadrant is split into four sub-quadrants, from a moderate inner label to a satirical outer caricature, each with a quote and a second, mocking quote shown below the sliders, as do the axis lines and the centre; real quotes are sourced and invented ones are labelled; alternative names appear on hover. Drag a marker, which pulses and asks Where do you stand? until first used, or use two sliders to place your position; the accent colour intensifies toward the extremes. Warm sand in light mode, graphite in dark mode. Looks like a political compass.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;800&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
 <style>
@@ -65,7 +65,7 @@ input[type=range]:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 @media(max-width:600px){
  .qbox{padding:14px 16px}
 }
-/* Until the first interaction the marker pulses, nudges and says "Drag me" */
+/* Until the first interaction the marker pulses, nudges and asks "Where do you stand?" */
 #pulse{fill:none;stroke:var(--heat);stroke-width:3;opacity:0;transform-box:fill-box;transform-origin:center}
 #dot.hint #pulse{animation:pulse 1.6s ease-out infinite}
 @keyframes pulse{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.2);opacity:0}}
@@ -106,7 +106,7 @@ input[type=range]:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 <circle id="halo" r="26" opacity=".22"/>
 <circle id="dotc" r="13" stroke-width="3"/>
 </g>
-<text id="hint" y="-38" text-anchor="middle">Drag me</text>
+<text id="hint" y="-38" text-anchor="middle">Where do you stand?</text>
 </g>
 </svg>
 <div id="tip" class="tip" role="tooltip"></div>
